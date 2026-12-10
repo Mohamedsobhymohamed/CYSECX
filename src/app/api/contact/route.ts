@@ -1,5 +1,6 @@
 
 import { NextRequest, NextResponse } from 'next/server';
+import { checkBotId } from 'botid/server';
 import { z } from 'zod';
 import { Resend } from 'resend';
 import { SERVICES } from '@/lib/services-data';
@@ -41,6 +42,7 @@ function getClientIp(req: NextRequest): string {
 
 function rateLimited(ip: string): boolean {
   const now = Date.now();
+
   const arr = (buckets.get(ip) ?? []).filter(
     t => now - t < WINDOW_MS
   );
@@ -72,6 +74,7 @@ async function verifyTurnstile(
       console.error('[contact] TURNSTILE_SECRET_KEY missing');
       return false;
     }
+
     return true;
   }
 
@@ -99,12 +102,14 @@ async function verifyTurnstile(
     if (!res.ok) return false;
 
     const data = await res.json();
+
     return data.success === true;
   } catch (e) {
     console.error(
       '[contact] Turnstile verification failed:',
       e instanceof Error ? e.message : ''
     );
+
     return false;
   }
 }
@@ -276,6 +281,16 @@ const NO_STORE = { 'Cache-Control': 'no-store' };
 
 export async function POST(req: NextRequest) {
   try {
+    // Vercel BotID verification.
+    const { isBot } = await checkBotId();
+
+    if (isBot) {
+      return NextResponse.json(
+        { error: 'Automated request blocked.' },
+        { status: 403, headers: NO_STORE }
+      );
+    }
+
     const ip = getClientIp(req);
 
     if (rateLimited(ip)) {
@@ -332,7 +347,9 @@ export async function POST(req: NextRequest) {
 
     if (result.stored === 'error') {
       return NextResponse.json(
-        { error: 'Submission could not be saved. Please try again or email us directly.' },
+        {
+          error: 'Submission could not be saved. Please try again or email us directly.',
+        },
         { status: 500, headers: NO_STORE }
       );
     }

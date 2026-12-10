@@ -6,6 +6,18 @@ import { SiteHeader } from '@/components/site-header';
 import { SiteFooter } from '@/components/site-footer';
 import { Chatbot } from '@/components/chatbot';
 import { Analytics } from '@vercel/analytics/next';
+import { BotIdClient } from 'botid/client';
+
+const protectedRoutes = [
+  {
+    path: '/api/contact',
+    method: 'POST',
+  },
+  {
+    path: '/api/chat',
+    method: 'POST',
+  },
+];
 
 const inter = Inter({
   subsets: ['latin'],
@@ -58,6 +70,9 @@ export default function RootLayout({
 }) {
   return (
     <html lang="en" className={`${inter.variable} ${sg.variable}`}>
+      <head>
+        <BotIdClient protect={protectedRoutes} />
+      </head>
       <body className="font-sans bg-bg text-fg">
         <SiteHeader />
         <main>{children}</main>
